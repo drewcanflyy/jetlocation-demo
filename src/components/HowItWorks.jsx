@@ -1,5 +1,8 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
+import { optimized } from '../data/jet';
+
+const BAND = optimized('/assets/jet-marrakech-section-editorial-v3.webp', [1080, 1920]);
 
 const STEPS = [
   { n: '01', title: 'Choisissez dates et point Jet', copy: "Aéroport Ménara, agence ou livraison à votre riad. Les prix de toute la flotte se mettent à jour." },
@@ -28,7 +31,7 @@ export default function HowItWorks({ onBook }) {
       </ol>
 
       <div className="cta-band" data-reveal>
-        <img src="https://jetlocationvoiture.com/assets/jet-marrakech-section-editorial-v3.webp" alt="" loading="lazy" />
+        <img src={BAND.src} srcSet={BAND.srcSet} sizes="(max-width: 1240px) 100vw, 1240px" alt="" loading="lazy" decoding="async" />
         <div className="cta-band-scrim" aria-hidden="true" />
         <div className="cta-band-body">
           <p className="eyebrow">Prochaine étape</p>

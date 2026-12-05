@@ -106,7 +106,7 @@ export default function Fleet({ cars, trip, onToggleAvailability, onSelectCar })
           return (
             <article key={car.id} className={car.available ? 'car-card' : 'car-card is-off'} data-reveal style={{ '--i': i % 3 }}>
               <div className="car-media">
-                <img src={car.image} alt={`${car.name} ou similaire`} loading="lazy" decoding="async" />
+                <img src={car.image} srcSet={car.srcSet} sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px" width="640" height="480" alt={`${car.name} ou similaire`} loading="lazy" decoding="async" />
                 {car.popular && <span className="flag">Très demandée</span>}
                 <button
                   type="button"

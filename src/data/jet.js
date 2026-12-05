@@ -11,7 +11,13 @@ export const HOURS = [
   { days: "Dimanche", time: "12:00 – 18:00" },
 ];
 
-const IMG = (slug) => `https://jetlocationvoiture.com/assets/cars/models/${slug}-editorial-v1.webp`;
+// Images servies via l'optimiseur Next.js du site Jet (≈40 Ko au lieu de 190 Ko)
+const OPT = (path, w) => `https://jetlocationvoiture.com/_next/image?url=${encodeURIComponent(path)}&w=${w}&q=75`;
+export const optimized = (path, widths = [640, 750, 1080]) => ({
+  src: OPT(path, widths[0]),
+  srcSet: widths.map((w) => `${OPT(path, w)} ${w}w`).join(', '),
+});
+const IMG = (slug) => optimized(`/assets/cars/models/${slug}-editorial-v1.webp`);
 export const HERO_IMAGE = "https://jetlocationvoiture.com/assets/hero-desktop-v4-served.webp";
 
 // Points Jet publiés sur le site + supplément de livraison indicatif (DH)
@@ -50,7 +56,8 @@ const car = (slug, name, category, price, o = {}) => ({
   pricePerDay: price,
   available: o.available ?? true,
   popular: !!o.popular,
-  image: IMG(slug),
+  image: IMG(slug).src,
+  srcSet: IMG(slug).srcSet,
 });
 
 export const FLEET = [

@@ -15,17 +15,35 @@ export default function BookingDialog({ cars, initialCar, trip, onTripChange, on
   const [flight, setFlight] = useState('');
   const [showBreakdown, setShowBreakdown] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [sent, setSent] = useState(false);
   const panelRef = useRef(null);
+  const openerRef = useRef(typeof document !== 'undefined' ? document.activeElement : null);
 
-  const close = () => { setClosing(true); setTimeout(onClose, 220); };
+  const close = () => { setClosing(true); setTimeout(onClose, 200); };
 
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    const opener = openerRef.current;
+    const onKey = (e) => {
+      if (e.key === 'Escape') { close(); return; }
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      // Piège le focus dans le panneau (WCAG : Modal Dialog Focus)
+      const f = [...panelRef.current.querySelectorAll('a[href], button:not([disabled]), input, select, summary, [tabindex]:not([tabindex="-1"])')]
+        .filter((el) => el.offsetParent !== null);
+      if (!f.length) return;
+      const first = f[0];
+      const last = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
     window.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     panelRef.current?.focus();
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+      if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -61,6 +79,11 @@ export default function BookingDialog({ cars, initialCar, trip, onTripChange, on
     name ? `Nom : ${name}` : null,
     'Est-ce disponible ?',
   ].filter(Boolean).join('\n');
+
+  // Si le client modifie sa demande après l'envoi, on réaffiche le bouton
+  useEffect(() => { setSent(false); }, [message]);
+
+  const waHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 
   return (
     <div
@@ -111,6 +134,9 @@ export default function BookingDialog({ cars, initialCar, trip, onTripChange, on
                 <input id="d-return" className="d-input" type="date" min={iso(addDays(new Date(`${pickup}T12:00`), 1))} value={returnDate} onChange={(e) => setTrip({ returnDate: e.target.value })} />
               </div>
             </div>
+            <p className="d-readable" aria-live="polite">
+              {frDate(pickup)} à {pickupTime} → {frDate(returnDate)} · <strong>{q.days} jour{q.days > 1 ? 's' : ''}</strong>
+            </p>
             {q.days < 7 && (
               <button type="button" className="nudge" onClick={() => setTrip({ returnDate: iso(addDays(new Date(`${pickup}T12:00`), 7)) })}>
                 Passer à 7 jours et profiter de -10 % →
@@ -143,7 +169,7 @@ export default function BookingDialog({ cars, initialCar, trip, onTripChange, on
             {isAirport && (
               <div className="d-inline-field">
                 <Plane size={16} />
-                <input className="d-input" value={flight} onChange={(e) => setFlight(e.target.value)} placeholder="N° de vol, ex. AT 805 (facultatif)" aria-label="Numéro de vol" />
+                <input className="d-input" value={flight} onChange={(e) => setFlight(e.target.value)} placeholder="N° de vol, ex. AT 805 (facultatif)" aria-label="Numéro de vol" autoCapitalize="characters" autoComplete="off" />
               </div>
             )}
           </section>
@@ -192,10 +218,21 @@ export default function BookingDialog({ cars, initialCar, trip, onTripChange, on
             </dl>
           )}
 
-          <a className="btn btn-wa wa-cta" href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">
+          {sent ? (
+            <div className="sent" role="status">
+              <span className="sent-icon"><Check size={18} strokeWidth={3} /></span>
+              <div>
+                <strong>Demande ouverte dans WhatsApp</strong>
+                <p>Appuyez sur « Envoyer » dans WhatsApp. Jet vous répond avec la confirmation.</p>
+              </div>
+              <a className="sent-retry" href={waHref} target="_blank" rel="noopener noreferrer">Rouvrir</a>
+            </div>
+          ) : (
+            <a className="btn btn-wa wa-cta" href={waHref} target="_blank" rel="noopener noreferrer" onClick={() => setSent(true)}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.6-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.18-1.41-.08-.13-.28-.2-.57-.35M12.05 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.89 7c0 5.45-4.44 9.88-9.88 9.88M20.46 3.49A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.69 1.45h.01c6.55 0 11.89-5.34 11.89-11.89 0-3.18-1.24-6.17-3.49-8.42"/></svg>
             Envoyer la demande à Jet
-          </a>
+            </a>
+          )}
           <p className="fine">Jet confirme la disponibilité et le prix avant toute réservation. Aucun paiement en ligne.</p>
         </footer>
       </aside>

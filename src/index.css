@@ -8,7 +8,7 @@
   --card: #fffdf9;
   --ink: #1f1611;
   --ink-2: #5c4e45;
-  --ink-3: #8b7b6f;
+  --ink-3: #6f6055; /* 5.3:1 sur --card (WCAG AA) */
   --line: rgba(74, 45, 26, 0.11);
   --line-2: rgba(74, 45, 26, 0.2);
   --accent: #b5502c;
@@ -519,3 +519,25 @@ p { text-wrap: pretty; }
   .fleet-toolbar select, .fleet-toolbar .agency-toggle { grid-column: auto; min-width: 0; }
   .fleet-toolbar .agency-toggle { justify-content: center; }
 }
+
+/* ── ui-ux-pro-max pass ── */
+.field-hint { font-size: 12.5px; font-weight: 500; color: var(--accent-ink); min-height: 1em; }
+.field-hint::first-letter { text-transform: uppercase; }
+.d-readable { margin: 10px 0 0; font-size: 14px; color: var(--ink-2); text-transform: none; }
+.d-readable strong { color: var(--ink); }
+.sent {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: 12px; padding: 14px;
+  border-radius: 14px; background: #e6f6ec; color: #134e2a; animation: drop 260ms var(--ease-out);
+}
+.sent-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--ok); color: #fff; animation: pop 320ms var(--ease-spring); }
+.sent strong { display: block; font-size: 15px; }
+.sent p { margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: #2a5c3b; }
+.sent-retry { min-height: 44px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 10px; font-size: 13.5px; font-weight: 600; color: #134e2a; }
+.sent-retry:hover { background: rgba(19, 78, 42, 0.08); }
+/* cibles tactiles ≥ 44px sur mobile */
+@media (pointer: coarse) {
+  .chip, .seg button, .trip-edit, .total-detail, .point { min-height: 44px; }
+  .status.editable { min-height: 32px; }
+}
+/* le panneau ne doit pas masquer le focus */
+.drawer :focus-visible { outline-offset: 2px; }

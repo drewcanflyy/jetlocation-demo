@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, CalendarDays, ChevronDown, Clock3, MapPin, Percent, Plane, Tag } from 'lucide-react';
 import { HERO_IMAGE, LOCATIONS } from '../data/jet';
-import { addDays, daysBetween, iso } from '../lib';
+import { addDays, daysBetween, frDate, iso } from '../lib';
 
 const today = new Date();
 
@@ -74,6 +74,7 @@ export default function Hero({ trip, onSearch }) {
               <CalendarDays size={18} aria-hidden="true" />
               <input id="pickup" name="pickup" type="date" min={iso(today)} value={form.pickup} onChange={update} />
             </div>
+            <span className="field-hint">{form.pickup && frDate(form.pickup)}</span>
           </div>
 
           <div className="field">
@@ -82,6 +83,7 @@ export default function Hero({ trip, onSearch }) {
               <CalendarDays size={18} aria-hidden="true" />
               <input id="returnDate" name="returnDate" type="date" min={form.pickup} value={form.returnDate} onChange={update} aria-invalid={!!error} aria-describedby={error ? 'date-error' : undefined} />
             </div>
+            <span className="field-hint">{form.returnDate && frDate(form.returnDate)}</span>
           </div>
 
           <button className="btn btn-accent search-button" type="submit">
