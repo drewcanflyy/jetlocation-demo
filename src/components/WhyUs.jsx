@@ -1,49 +1,52 @@
 import React from 'react';
-import { Check, Clock, MessageCircle, Plane, Tag } from 'lucide-react';
+import { Check, MessageCircle, Plane, Tag } from 'lucide-react';
 
 export default function WhyUs() {
   return (
-    <section className="experience-section" id="experience">
-      <div className="page-shell">
-        <div className="experience-heading">
-          <h2>Jet dima m3ak.</h2>
-          <p>Une agence de Marrakech, des prix clairs et une vraie personne qui répond sur WhatsApp, sans plateforme à commission.</p>
+    <section className="why shell" id="experience">
+      <div className="section-head">
+        <div>
+          <p className="eyebrow">Pourquoi Jet</p>
+          <h2>Une agence de Marrakech qui répond, avec des prix clairs.</h2>
         </div>
+        <p className="lede">« Jet dima m3ak » : une vraie personne sur WhatsApp, pas un comparateur à commission.</p>
+      </div>
 
-        <div className="experience-grid">
-          <div className="experience-tile experience-main">
-            <div className="tile-icon"><Tag size={24} /></div>
-            <div>
-              <h3>Le prix, avant de demander.</h3>
-              <p>Le client voit le tarif par jour, la remise longue durée et le total avec options. Il arrive sur WhatsApp déjà décidé.</p>
-            </div>
-            <div className="price-demo" aria-hidden="true">
-              <span>Citadine à partir de</span>
-              <strong>230 DH/j</strong>
-              <div><Check size={16} /> -10 % dès 7 jours</div>
-            </div>
+      <div className="bento">
+        <article className="tile tile-price" data-reveal>
+          <div className="tile-top">
+            <span className="tile-icon"><Tag size={20} /></span>
+            <h3>Le prix avant la question</h3>
+            <p>Tarif par jour, remise longue durée et options : le client arrive sur WhatsApp avec un total, il ne demande plus « c'est combien ? ».</p>
           </div>
+          <div className="receipt" aria-hidden="true">
+            <div className="receipt-row"><span>Dacia Duster × 7 j</span><span>2 800</span></div>
+            <div className="receipt-row good"><span>Remise -10 %</span><span>-280</span></div>
+            <div className="receipt-row"><span>Siège bébé</span><span>210</span></div>
+            <div className="receipt-row total"><span>Total</span><span>2 730 DH</span></div>
+          </div>
+        </article>
 
-          <div className="experience-tile experience-dark">
-            <Plane size={30} />
-            <h3>Aéroport Ménara</h3>
-            <p>Remise et retour à l'aéroport de Marrakech, avec le numéro de vol transmis dans la demande.</p>
-          </div>
+        <article className="tile tile-ink" data-reveal style={{ '--i': 1 }}>
+          <span className="tile-icon"><Plane size={20} /></span>
+          <h3>Aéroport Ménara</h3>
+          <p>Le numéro de vol part avec la demande. Jet sait à quelle heure vous attendre.</p>
+        </article>
 
-          <div className="experience-tile experience-blue">
-            <MessageCircle size={30} />
-            <h3>Demande complète</h3>
-            <p>Modèle, dates, heure, point de remise, options et total : Jet reçoit tout dans un seul message.</p>
-          </div>
+        <article className="tile tile-accent" data-reveal style={{ '--i': 2 }}>
+          <span className="tile-icon"><MessageCircle size={20} /></span>
+          <h3>Une demande, un message</h3>
+          <p>Modèle, dates, heure, lieu, options et total arrivent ensemble. Moins d'allers-retours.</p>
+        </article>
 
-          <div className="experience-tile experience-wide">
-            <div>
-              <div className="wide-icons"><Clock size={28} /></div>
-              <h3>Ouvert 7j/7 : lundi–samedi 10h–21h, dimanche 12h–18h.</h3>
-            </div>
-            <p>Agence au 20 Bd Allal Al Fassi, avec des points Jet à Agadir, Casablanca, Essaouira et Ouarzazate pour les allers simples.</p>
-          </div>
-        </div>
+        <article className="tile tile-wide" data-reveal style={{ '--i': 1 }}>
+          <ul className="ticks">
+            <li><Check size={16} /> Agence au 20 Bd Allal Al Fassi</li>
+            <li><Check size={16} /> Points Jet à Agadir, Casablanca, Essaouira, Ouarzazate</li>
+            <li><Check size={16} /> Conducteur additionnel offert</li>
+            <li><Check size={16} /> Ouvert le dimanche, 12h–18h</li>
+          </ul>
+        </article>
       </div>
     </section>
   );

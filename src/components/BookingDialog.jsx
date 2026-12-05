@@ -1,30 +1,36 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, Check, Clock, MapPin, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarDays, Check, ChevronDown, Clock3, MapPin, Plane, X } from 'lucide-react';
 import { EXTRAS, LOCATIONS, WHATSAPP_NUMBER, discountFor } from '../data/jet';
+import { addDays, daysBetween, fmt, frDate, iso } from '../lib';
 
-const iso = (d) => d.toISOString().slice(0, 10);
-const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const today = new Date();
-const frDate = (s) => new Date(`${s}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 
-export default function BookingDialog({ cars, initialCar, search, onClose }) {
+export default function BookingDialog({ cars, initialCar, trip, onTripChange, onClose }) {
   const available = cars.filter((c) => c.available);
   const [carId, setCarId] = useState(initialCar?.id || available[0]?.id);
-  const [pickup, setPickup] = useState(search?.pickup || iso(addDays(today, 1)));
-  const [returnDate, setReturnDate] = useState(search?.returnDate || iso(addDays(today, 5)));
   const [pickupTime, setPickupTime] = useState('10:00');
-  const [locationId, setLocationId] = useState(search?.locationId || 'rak');
-  const [returnId, setReturnId] = useState(search?.locationId || 'rak');
+  const [returnId, setReturnId] = useState(trip.locationId);
   const [extras, setExtras] = useState([]);
   const [name, setName] = useState('');
   const [flight, setFlight] = useState('');
+  const [showBreakdown, setShowBreakdown] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const panelRef = useRef(null);
+
+  const close = () => { setClosing(true); setTimeout(onClose, 220); };
 
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
     window.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
-  }, [onClose]);
+    panelRef.current?.focus();
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const { pickup, returnDate, locationId } = trip;
+  const setTrip = (patch) => onTripChange({ ...trip, ...patch });
 
   const car = cars.find((c) => c.id === carId) || available[0];
   const pickLoc = LOCATIONS.find((l) => l.id === locationId);
@@ -32,122 +38,167 @@ export default function BookingDialog({ cars, initialCar, search, onClose }) {
   const isAirport = /aéroport/i.test(pickLoc.label);
 
   const q = useMemo(() => {
-    const days = Math.max(1, Math.round((new Date(returnDate) - new Date(pickup)) / 86400000) || 1);
+    const days = daysBetween(pickup, returnDate);
     const base = days * car.pricePerDay;
-    const disc = Math.round(base * discountFor(days));
+    const rate = discountFor(days);
+    const disc = Math.round(base * rate);
     const extrasCost = EXTRAS.filter((e) => extras.includes(e.id)).reduce((s, e) => s + e.perDay * days + e.flat, 0);
     const delivery = pickLoc.fee + retLoc.fee;
-    return { days, base, disc, extrasCost, delivery, total: base - disc + extrasCost + delivery };
-  }, [returnDate, pickup, car, extras, pickLoc, retLoc]);
+    return { days, base, rate, disc, extrasCost, delivery, total: base - disc + extrasCost + delivery };
+  }, [pickup, returnDate, car, extras, pickLoc, retLoc]);
 
   const toggleExtra = (id) => setExtras((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
-  const lines = [
-    `Bonjour Jet Location, je souhaite réserver :`,
+  const message = [
+    'Bonjour Jet Location, je souhaite réserver :',
     `🚗 ${car.name} (${car.categoryLabel}, ${car.transmission})`,
-    `📍 Départ : ${pickLoc.label} le ${frDate(pickup)} à ${pickupTime}`,
-    `📍 Retour : ${retLoc.label} le ${frDate(returnDate)}`,
+    `📍 Départ : ${pickLoc.label}, ${frDate(pickup)} à ${pickupTime}`,
+    `📍 Retour : ${retLoc.label}, ${frDate(returnDate)}`,
     `📅 Durée : ${q.days} jour${q.days > 1 ? 's' : ''}`,
     extras.length ? `➕ Options : ${EXTRAS.filter((e) => extras.includes(e.id)).map((e) => e.label).join(', ')}` : null,
     flight ? `✈️ Vol : ${flight}` : null,
-    `💰 Total estimé : ${q.total} DH`,
+    `💰 Total estimé : ${fmt(q.total)} DH`,
     name ? `Nom : ${name}` : null,
-    `Est-ce disponible ?`,
+    'Est-ce disponible ?',
   ].filter(Boolean).join('\n');
 
   return (
-    <div className="dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="dialog dialog-wide" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
-        <button className="dialog-close" type="button" onClick={onClose} aria-label="Fermer"><X size={18} /></button>
-
-        <div className="dialog-grid">
-          <div className="dialog-left">
-            <p className="dialog-kicker">{car.categoryLabel} · {car.transmission}</p>
-            <h2 id="dialog-title">{car.name} <span className="similar">ou similaire</span></h2>
-            <img className="dialog-car" src={car.image} alt={car.name} />
-
-            <label className="d-label">Modèle</label>
-            <select className="d-input" value={car.id} onChange={(e) => setCarId(e.target.value)}>
-              {available.map((c) => (
-                <option key={c.id} value={c.id}>{c.name} · dès {c.pricePerDay} DH/j</option>
-              ))}
-            </select>
-
-            <div className="d-row">
-              <div>
-                <label className="d-label"><Calendar size={12} /> Départ</label>
-                <input className="d-input" type="date" min={iso(today)} value={pickup}
-                  onChange={(e) => { setPickup(e.target.value); if (returnDate <= e.target.value) setReturnDate(iso(addDays(new Date(e.target.value), 1))); }} />
-              </div>
-              <div>
-                <label className="d-label"><Clock size={12} /> Heure</label>
-                <input className="d-input" type="time" value={pickupTime} onChange={(e) => setPickupTime(e.target.value)} />
-              </div>
-              <div>
-                <label className="d-label"><Calendar size={12} /> Retour</label>
-                <input className="d-input" type="date" min={iso(addDays(new Date(pickup), 1))} value={returnDate} onChange={(e) => setReturnDate(e.target.value)} />
-              </div>
-            </div>
-
-            <div className="d-row two">
-              <div>
-                <label className="d-label"><MapPin size={12} /> Prise en charge</label>
-                <select className="d-input" value={locationId} onChange={(e) => setLocationId(e.target.value)}>
-                  {LOCATIONS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="d-label"><MapPin size={12} /> Retour</label>
-                <select className="d-input" value={returnId} onChange={(e) => setReturnId(e.target.value)}>
-                  {LOCATIONS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-                </select>
-              </div>
-            </div>
-
-            <label className="d-label">Options</label>
-            <div className="extras">
-              {EXTRAS.map((e) => (
-                <button type="button" key={e.id} className={extras.includes(e.id) ? 'extra on' : 'extra'} onClick={() => toggleExtra(e.id)}>
-                  <span className="tick">{extras.includes(e.id) && <Check size={12} />}</span>
-                  <span>{e.label}</span>
-                  <em>{e.note || `+${e.perDay} DH/j`}</em>
-                </button>
-              ))}
+    <div
+      className={`drawer-backdrop ${closing ? 'is-closing' : ''}`}
+      role="presentation"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}
+    >
+      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" tabIndex={-1} ref={panelRef}>
+        <header className="drawer-head">
+          <div className="drawer-car">
+            <img src={car.image} alt="" />
+            <div>
+              <p className="eyebrow">{car.categoryLabel} · {car.transmission}</p>
+              <h2 id="drawer-title">{car.name} <span>ou similaire</span></h2>
             </div>
           </div>
+          <button className="icon-btn" type="button" onClick={close} aria-label="Fermer"><X size={18} /></button>
+        </header>
 
-          <div className="dialog-right">
-            <h3>Votre total</h3>
-            <div className="dialog-summary">
-              <div><span>{car.pricePerDay} DH × {q.days} j</span><strong>{q.base} DH</strong></div>
-              {q.disc > 0 && <div className="good"><span>Remise longue durée (-{Math.round(discountFor(q.days) * 100)} %)</span><strong>-{q.disc} DH</strong></div>}
-              {q.extrasCost > 0 && <div><span>Options</span><strong>{q.extrasCost} DH</strong></div>}
-              <div><span>Livraison / retour</span><strong>{q.delivery ? `${q.delivery} DH` : 'Offert'}</strong></div>
-              <div className="total"><span>Total estimé</span><strong>{q.total} DH</strong></div>
-              {q.days < 7 && <p className="nudge">Encore {7 - q.days} jour{7 - q.days > 1 ? 's' : ''} et vous profitez de -10 %.</p>}
+        <div className="drawer-body">
+          <section className="d-section">
+            <label className="d-label" htmlFor="d-car">Modèle</label>
+            <div className="select-shell">
+              <select id="d-car" className="d-input" value={car.id} onChange={(e) => setCarId(e.target.value)}>
+                {available.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.pricePerDay} DH/j</option>)}
+              </select>
+              <ChevronDown size={15} className="chev" aria-hidden="true" />
             </div>
+          </section>
 
-            <label className="d-label">Votre nom</label>
-            <input className="d-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Sarah B." />
-            {isAirport && (
-              <>
-                <label className="d-label">N° de vol (facultatif)</label>
-                <input className="d-input" value={flight} onChange={(e) => setFlight(e.target.value)} placeholder="Ex. AT 805" />
-              </>
+          <section className="d-section">
+            <h3 className="d-title"><CalendarDays size={16} /> Dates</h3>
+            <div className="d-grid d-grid-3">
+              <div>
+                <label className="d-label" htmlFor="d-pickup">Départ</label>
+                <input id="d-pickup" className="d-input" type="date" min={iso(today)} value={pickup}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setTrip({ pickup: v, returnDate: returnDate <= v ? iso(addDays(new Date(`${v}T12:00`), 1)) : returnDate });
+                  }} />
+              </div>
+              <div>
+                <label className="d-label" htmlFor="d-time"><Clock3 size={12} /> Heure</label>
+                <input id="d-time" className="d-input" type="time" value={pickupTime} onChange={(e) => setPickupTime(e.target.value)} />
+              </div>
+              <div>
+                <label className="d-label" htmlFor="d-return">Retour</label>
+                <input id="d-return" className="d-input" type="date" min={iso(addDays(new Date(`${pickup}T12:00`), 1))} value={returnDate} onChange={(e) => setTrip({ returnDate: e.target.value })} />
+              </div>
+            </div>
+            {q.days < 7 && (
+              <button type="button" className="nudge" onClick={() => setTrip({ returnDate: iso(addDays(new Date(`${pickup}T12:00`), 7)) })}>
+                Passer à 7 jours et profiter de -10 % →
+              </button>
             )}
+          </section>
 
-            <a className="dialog-action" href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines)}`} target="_blank" rel="noopener noreferrer">
-              Envoyer la demande sur WhatsApp
-            </a>
-            <p className="fine">Jet confirme la disponibilité et le prix final avant la réservation. Aucun paiement en ligne.</p>
+          <section className="d-section">
+            <h3 className="d-title"><MapPin size={16} /> Lieux</h3>
+            <div className="d-grid">
+              <div>
+                <label className="d-label" htmlFor="d-from">Prise en charge</label>
+                <div className="select-shell">
+                  <select id="d-from" className="d-input" value={locationId} onChange={(e) => { setTrip({ locationId: e.target.value }); }}>
+                    {LOCATIONS.map((l) => <option key={l.id} value={l.id}>{l.label}{l.fee ? ` (+${l.fee} DH)` : ''}</option>)}
+                  </select>
+                  <ChevronDown size={15} className="chev" aria-hidden="true" />
+                </div>
+              </div>
+              <div>
+                <label className="d-label" htmlFor="d-to">Retour</label>
+                <div className="select-shell">
+                  <select id="d-to" className="d-input" value={returnId} onChange={(e) => setReturnId(e.target.value)}>
+                    {LOCATIONS.map((l) => <option key={l.id} value={l.id}>{l.label}{l.fee ? ` (+${l.fee} DH)` : ''}</option>)}
+                  </select>
+                  <ChevronDown size={15} className="chev" aria-hidden="true" />
+                </div>
+              </div>
+            </div>
+            {isAirport && (
+              <div className="d-inline-field">
+                <Plane size={16} />
+                <input className="d-input" value={flight} onChange={(e) => setFlight(e.target.value)} placeholder="N° de vol, ex. AT 805 (facultatif)" aria-label="Numéro de vol" />
+              </div>
+            )}
+          </section>
 
+          <section className="d-section">
+            <h3 className="d-title">Options</h3>
+            <div className="extras">
+              {EXTRAS.map((e) => {
+                const on = extras.includes(e.id);
+                return (
+                  <button type="button" key={e.id} className={on ? 'extra is-on' : 'extra'} onClick={() => toggleExtra(e.id)} aria-pressed={on}>
+                    <span className="tick">{on && <Check size={12} strokeWidth={3} />}</span>
+                    <span className="extra-label">{e.label}</span>
+                    <span className="extra-price">{e.note || `+${e.perDay} DH/j`}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="d-section">
+            <label className="d-label" htmlFor="d-name">Votre nom</label>
+            <input id="d-name" className="d-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Salma Benjelloun" autoComplete="name" />
             <details className="wa-preview">
-              <summary>Voir le message que Jet reçoit</summary>
-              <pre>{lines}</pre>
+              <summary>Voir le message que Jet va recevoir</summary>
+              <pre>{message}</pre>
             </details>
-          </div>
+          </section>
         </div>
-      </div>
+
+        <footer className="drawer-foot">
+          <button type="button" className="total-toggle" onClick={() => setShowBreakdown((v) => !v)} aria-expanded={showBreakdown}>
+            <span>
+              <span className="total-label">Total estimé · {q.days} j</span>
+              <strong className="total-amount">{fmt(q.total)} DH</strong>
+            </span>
+            <span className="total-detail">{showBreakdown ? 'Masquer' : 'Détail'} <ChevronDown size={14} className={showBreakdown ? 'flip' : ''} /></span>
+          </button>
+
+          {showBreakdown && (
+            <dl className="breakdown">
+              <div><dt>{car.pricePerDay} DH × {q.days} j</dt><dd>{fmt(q.base)} DH</dd></div>
+              {q.disc > 0 && <div className="good"><dt>Remise longue durée -{Math.round(q.rate * 100)} %</dt><dd>-{fmt(q.disc)} DH</dd></div>}
+              {q.extrasCost > 0 && <div><dt>Options</dt><dd>{fmt(q.extrasCost)} DH</dd></div>}
+              <div><dt>Livraison et retour</dt><dd>{q.delivery ? `${fmt(q.delivery)} DH` : 'Offert'}</dd></div>
+            </dl>
+          )}
+
+          <a className="btn btn-wa wa-cta" href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.6-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.18-1.41-.08-.13-.28-.2-.57-.35M12.05 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.89 7c0 5.45-4.44 9.88-9.88 9.88M20.46 3.49A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.69 1.45h.01c6.55 0 11.89-5.34 11.89-11.89 0-3.18-1.24-6.17-3.49-8.42"/></svg>
+            Envoyer la demande à Jet
+          </a>
+          <p className="fine">Jet confirme la disponibilité et le prix avant toute réservation. Aucun paiement en ligne.</p>
+        </footer>
+      </aside>
     </div>
   );
 }

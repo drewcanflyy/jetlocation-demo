@@ -1,19 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { WHATSAPP_NUMBER } from '../data/jet';
 
 const NAV = [
-  { label: 'Voitures', href: '#fleet' },
-  { label: 'Avantages', href: '#experience' },
-  { label: 'Points Jet', href: '#points' },
-  { label: 'FAQ', href: '#faq' },
-  { label: 'Contact', href: '#contact' },
+  { label: 'Voitures', id: 'fleet' },
+  { label: 'Avantages', id: 'experience' },
+  { label: 'Points Jet', id: 'points' },
+  { label: 'Questions', id: 'faq' },
 ];
 
-const WA = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Bonjour Jet Location, je souhaite louer une voiture à Marrakech.')}`;
-
-export default function Header() {
+export default function Header({ onBook }) {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [active, setActive] = useState('');
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
+      { rootMargin: '-45% 0px -50% 0px' }
+    );
+    NAV.forEach((n) => { const el = document.getElementById(n.id); if (el) io.observe(el); });
+    return () => { window.removeEventListener('scroll', onScroll); io.disconnect(); };
+  }, []);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -23,18 +34,25 @@ export default function Header() {
   }, [open]);
 
   return (
-    <header className="site-header">
+    <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
       <div className="nav-shell">
-        <a className="brand" href="#top" aria-label="Jet Location accueil">
+        <a className="brand" href="#top" aria-label="Jet Location, accueil">
           <span className="brand-jet">JET</span>
-          <span>Location</span>
+          <span className="brand-word">Location</span>
         </a>
 
         <nav className="desktop-nav" aria-label="Navigation principale">
-          {NAV.map((item) => <a key={item.href} href={item.href}>{item.label}</a>)}
+          {NAV.map((n) => (
+            <a key={n.id} href={`#${n.id}`} className={active === n.id ? 'is-active' : ''} aria-current={active === n.id ? 'true' : undefined}>
+              {n.label}
+            </a>
+          ))}
         </nav>
 
-        <a className="nav-cta" href="#book">Réserver</a>
+        <div className="nav-actions">
+          <a className="nav-phone" href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+          <button type="button" className="btn btn-dark btn-sm" onClick={onBook}>Réserver</button>
+        </div>
 
         <button
           className="menu-button"
@@ -49,12 +67,12 @@ export default function Header() {
 
       {open && (
         <nav className="mobile-nav" aria-label="Navigation mobile">
-          {NAV.map((item) => (
-            <a key={item.href} href={item.href} onClick={() => setOpen(false)}>{item.label}</a>
+          {NAV.map((n) => (
+            <a key={n.id} href={`#${n.id}`} onClick={() => setOpen(false)}>{n.label}</a>
           ))}
-          <a className="mobile-nav-cta" href={WA} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
-            Réserver sur WhatsApp
-          </a>
+          <button type="button" className="btn btn-accent" onClick={() => { setOpen(false); onBook(); }}>
+            Calculer mon prix
+          </button>
         </nav>
       )}
     </header>
